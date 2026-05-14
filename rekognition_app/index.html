@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rekognition Label Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --border2: #333;
+    --text: #f0ede8;
+    --muted: #888;
+    --accent: #c8f560;
+    --accent-dim: rgba(200,245,96,0.12);
+    --accent-border: rgba(200,245,96,0.3);
+    --danger: #ff6b6b;
+    --danger-dim: rgba(255,107,107,0.1);
+    --mono: 'DM Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    min-height: 100vh;
+  }
+
+  /* LAYOUT */
+  .shell { display: grid; grid-template-columns: 340px 1fr; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-icon svg { width: 18px; height: 18px; }
+  .logo-text { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+  .section-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .field { margin-bottom: 12px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 5px;
+  }
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: #444; }
+
+  .range-field { margin-bottom: 12px; }
+  .range-field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 6px;
+  }
+  .range-field label span { color: var(--accent); }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 11px;
+    background: var(--accent);
+    color: #0d0d0d;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+  .btn.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border2);
+    margin-top: 8px;
+  }
+  .btn.secondary:hover { background: var(--surface2); }
+
+  /* IMAGE LIST */
+  .image-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+  .image-list::-webkit-scrollbar { width: 4px; }
+  .image-list::-webkit-scrollbar-track { background: transparent; }
+  .image-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+  .image-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    font-size: 13px;
+  }
+  .image-item:hover { border-color: var(--border2); background: #232323; }
+  .image-item.active { border-color: var(--accent-border); background: var(--accent-dim); }
+  .image-item .img-icon { font-size: 16px; flex-shrink: 0; color: var(--muted); }
+  .image-item .img-name { flex: 1; font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .image-item .img-size { font-family: var(--mono); font-size: 10px; color: var(--muted); flex-shrink: 0; }
+  .image-item.active .img-icon { color: var(--accent); }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 15px;
+  }
+  .sidebar-tab {
+    flex: 1;
+    text-align: center;
+    padding: 8px 0;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 2px solid transparent;
+  }
+  .sidebar-tab:hover { color: var(--text); }
+  .sidebar-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .empty-state {
+    text-align: center;
+    padding: 2rem 1rem;
+    color: var(--muted);
+    font-size: 13px;
+    font-family: var(--mono);
+    border: 1px dashed var(--border2);
+    border-radius: 8px;
+  }
+
+  .alert {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: var(--mono);
+    line-height: 1.5;
+  }
+  .alert.error { background: var(--danger-dim); border: 1px solid rgba(255,107,107,0.2); color: var(--danger); }
+  .alert.info { background: var(--accent-dim); border: 1px solid var(--accent-border); color: var(--accent); }
+
+  /* MAIN AREA */
+  .main {
+    padding: 2.5rem;
+    overflow-y: auto;
+  }
+
+  .main-empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+  }
+  .main-empty .big-icon {
+    width: 80px; height: 80px;
+    border: 1px dashed var(--border2);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+  }
+  .main-empty h2 { font-size: 18px; font-weight: 600; color: var(--text); }
+  .main-empty p { font-size: 13px; font-family: var(--mono); text-align: center; max-width: 320px; line-height: 1.6; }
+
+  /* RESULTS */
+  .results-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+  }
+  .results-title { font-size: 22px; font-weight: 700; }
+  .results-meta { font-size: 12px; font-family: var(--mono); color: var(--muted); margin-top: 4px; }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .stat-val { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .stat-lbl { font-size: 11px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+
+  .labels-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .label-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: 200px 1fr auto;
+    align-items: center;
+    gap: 16px;
+    transition: border-color 0.15s;
+    animation: slideIn 0.3s ease both;
+  }
+  .label-card:hover { border-color: var(--border2); }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .label-name { font-size: 15px; font-weight: 600; }
+  .label-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--muted);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 2px 8px;
+  }
+
+  .confidence-wrap { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+  .bar-bg {
+    flex: 1;
+    height: 5px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--accent);
+    transition: width 0.8s cubic-bezier(0.16,1,0.3,1);
+  }
+  .conf-pct {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    min-width: 44px;
+    text-align: right;
+  }
+
+  .instances-badge {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: #555;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+
+  .loading-spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: -2px;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+  }
+  .step { display: flex; align-items: center; gap: 5px; }
+  .step-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--border2);
+  }
+  .step.done .step-dot { background: var(--accent); }
+  .step.done { color: var(--accent); }
+  .step-arrow { color: var(--border2); }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 18 18" fill="none">
+          <circle cx="9" cy="9" r="7" stroke="#0d0d0d" stroke-width="1.5"/>
+          <circle cx="9" cy="9" r="3" fill="#0d0d0d"/>
+          <path d="M9 2v2M9 14v2M2 9h2M14 9h2" stroke="#0d0d0d" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">LabelScan</div>
+        <div class="logo-sub">Powered by Amazon Rekognition</div>
+      </div>
+    </div>
+
+    <!-- CREDENTIALS -->
+    <div>
+      <div class="section-label">AWS Credentials</div>
+      <div class="field">
+        <label>Access Key ID</label>
+        <input type="password" id="access-key" placeholder="AKIAIOSFODNN7EXAMPLE" />
+      </div>
+      <div class="field">
+        <label>Secret Access Key</label>
+        <input type="password" id="secret-key" placeholder="wJalrXUtn..." />
+      </div>
+    </div>
+
+    <!-- BUCKET CONFIG -->
+    <div>
+      <div class="section-label">Bucket Config</div>
+      <div class="field">
+        <label>S3 Bucket Name</label>
+        <input type="text" id="bucket" placeholder="meet-aws-project-bucket" />
+      </div>
+      <div class="field">
+        <label>AWS Region</label>
+        <input type="text" id="region" placeholder="ap-south-1" value="ap-south-1" />
+      </div>
+      <div class="range-field">
+        <label>Max Labels <span id="max-labels-val">10</span></label>
+        <input type="range" id="max-labels" min="1" max="50" value="10"
+               oninput="document.getElementById('max-labels-val').textContent=this.value" />
+      </div>
+      <div class="range-field">
+        <label>Min Confidence <span id="min-conf-val">70</span>%</label>
+        <input type="range" id="min-conf" min="30" max="99" value="70"
+               oninput="document.getElementById('min-conf-val').textContent=this.value" />
+      </div>
+      <button class="btn" id="load-btn" onclick="loadImages()">Load Images from Bucket</button>
+      <div id="sidebar-status" style="margin-top:10px"></div>
+    </div>
+
+    <!-- IMAGE LIST / HISTORY TABS -->
+    <div style="flex:1; overflow:hidden; display:flex; flex-direction:column;">
+      <div class="sidebar-tabs">
+        <div class="sidebar-tab active" id="tab-bucket" onclick="switchSidebarTab('bucket')">Bucket</div>
+        <div class="sidebar-tab" id="tab-history" onclick="switchSidebarTab('history')">History</div>
+      </div>
+
+      <!-- BUCKET VIEW -->
+      <div id="view-bucket" style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; display:none; margin-bottom:10px;" id="images-header-wrap">
+          <div class="section-label" style="margin:0;">
+            Images Found <span id="images-count" style="color:var(--accent)"></span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn secondary" style="margin:0; padding:4px 8px; font-size:11px; width:auto;" onclick="selectAllBatch()">All</button>
+            <button class="btn" style="margin:0; padding:4px 8px; font-size:11px; width:auto;" id="run-batch-btn" onclick="runBatch()" disabled>Run Batch</button>
+          </div>
+        </div>
+        <div class="image-list" id="image-list">
+          <div class="empty-state">Enter bucket details above and click load</div>
+        </div>
+      </div>
+
+      <!-- HISTORY VIEW -->
+      <div id="view-history" style="flex:1; display:none; flex-direction:column; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px;">
+          <div class="section-label" style="margin:0;">Past Scans</div>
+          <button class="btn secondary" style="margin:0; padding:4px 8px; font-size:11px; width:auto; border-color:var(--border2); color:var(--muted);" onclick="clearHistory()">Clear</button>
+        </div>
+        <div class="image-list" id="history-list">
+          <div class="empty-state">No history found</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main">
+    <div class="main-empty">
+      <div class="big-icon">🔍</div>
+      <h2>No image selected</h2>
+      <p>Enter your AWS credentials and bucket name on the left, load your images, then select one to detect labels.</p>
+    </div>
+  </main>
+
+</div>
+
+<script>
+  const API = 'http://localhost:5000/api';
+  let selectedImage = null;
+  let batchSelected = new Set();
+
+  function switchSidebarTab(tab) {
+    document.getElementById('tab-bucket').classList.toggle('active', tab === 'bucket');
+    document.getElementById('tab-history').classList.toggle('active', tab === 'history');
+    document.getElementById('view-bucket').style.display = tab === 'bucket' ? 'flex' : 'none';
+    document.getElementById('view-history').style.display = tab === 'history' ? 'flex' : 'none';
+    if (tab === 'history') loadHistory();
+  }
+
+  function saveToHistory(entry) {
+    let history = JSON.parse(localStorage.getItem('rekognition_history') || '[]');
+    history.unshift({
+      id: Date.now(),
+      timestamp: new Date().toLocaleString(),
+      ...entry
+    });
+    localStorage.setItem('rekognition_history', JSON.stringify(history));
+    if (document.getElementById('view-history').style.display === 'flex') {
+      loadHistory();
+    }
+  }
+
+  function clearHistory() {
+    if (confirm('Are you sure you want to clear your local history?')) {
+      localStorage.removeItem('rekognition_history');
+      loadHistory();
+    }
+  }
+
+  function loadHistory() {
+    let history = JSON.parse(localStorage.getItem('rekognition_history') || '[]');
+    const list = document.getElementById('history-list');
+    
+    if (history.length === 0) {
+      list.innerHTML = '<div class="empty-state">No history found</div>';
+      return;
+    }
+
+    list.innerHTML = history.map(item => `
+      <div class="image-item" onclick="viewHistoryItem(${item.id})">
+        <span class="img-icon">${item.type === 'batch' ? '📦' : '🖼'}</span>
+        <div style="flex:1; overflow:hidden; padding-right:10px;">
+          <div class="img-name" title="${item.type === 'batch' ? 'Batch Processing' : item.data.photo}">${item.type === 'batch' ? 'Batch: ' + item.photosCount + ' images' : item.data.photo}</div>
+          <div style="font-size:10px; color:var(--muted); font-family:var(--mono); margin-top:2px;">${item.timestamp}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function viewHistoryItem(id) {
+    let history = JSON.parse(localStorage.getItem('rekognition_history') || '[]');
+    const item = history.find(h => h.id === id);
+    if (!item) return;
+
+    if (item.type === 'single') {
+      renderResults(item.data, item.bucket);
+    } else if (item.type === 'batch') {
+      renderBatchResults(item.labels, item.photosCount, item.errors, item.bucket);
+    }
+  }
+
+  function creds() {
+    return {
+      access_key: document.getElementById('access-key').value.trim(),
+      secret_key: document.getElementById('secret-key').value.trim(),
+      bucket: document.getElementById('bucket').value.trim(),
+      region: document.getElementById('region').value.trim() || 'ap-south-1',
+      max_labels: parseInt(document.getElementById('max-labels').value),
+      min_confidence: parseInt(document.getElementById('min-conf').value)
+    };
+  }
+
+  function sidebarStatus(type, msg) {
+    const el = document.getElementById('sidebar-status');
+    if (!type) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="alert ${type}">${msg}</div>`;
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  async function loadImages() {
+    const c = creds();
+    if (!c.bucket || !c.access_key || !c.secret_key) {
+      sidebarStatus('error', 'Fill in credentials and bucket name first.');
+      return;
+    }
+
+    const btn = document.getElementById('load-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loading-spinner"></span>Loading...';
+    sidebarStatus(null);
+
+    try {
+      const res = await fetch(`${API}/list-images`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(c)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load images');
+
+      const list = document.getElementById('image-list');
+      const wrap = document.getElementById('images-header-wrap');
+      const countEl = document.getElementById('images-count');
+
+      if (data.images.length === 0) {
+        list.innerHTML = '<div class="empty-state">No JPG/PNG images found in this bucket</div>';
+        wrap.style.display = 'none';
+        return;
+      }
+
+      wrap.style.display = 'flex';
+      batchSelected.clear();
+      updateBatchBtn();
+      countEl.textContent = `(${data.images.length})`;
+      list.innerHTML = data.images.map(img => `
+        <div class="image-item" id="item-${CSS.escape(img.key)}">
+          <input type="checkbox" style="accent-color: var(--accent); margin-right: 5px; cursor: pointer;" value="${img.key}" onclick="toggleBatch(event, '${img.key}')">
+          <div style="display: flex; flex: 1; align-items: center; overflow: hidden;" onclick="selectImage('${img.key}')">
+            <span class="img-icon" style="margin-right:8px;">🖼</span>
+            <span class="img-name" title="${img.key}">${img.key}</span>
+            <span class="img-size" style="margin-left:auto;">${formatBytes(img.size)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      sidebarStatus('info', `✓ ${data.images.length} image(s) loaded`);
+    } catch (e) {
+      sidebarStatus('error', e.message);
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Load Images from Bucket';
+  }
+
+  function selectImage(key) {
+    document.querySelectorAll('.image-item').forEach(el => el.classList.remove('active'));
+    const item = document.getElementById('item-' + CSS.escape(key));
+    if (item) item.classList.add('active');
+    selectedImage = key;
+    detectLabels(key);
+  }
+
+  async function detectLabels(photo) {
+    const c = creds();
+    const main = document.getElementById('main');
+
+    main.innerHTML = `
+      <div style="padding:1rem 0">
+        <div style="font-size:13px; font-family:var(--mono); color:var(--muted); margin-bottom:2rem">
+          <span class="loading-spinner"></span> Analyzing <span style="color:var(--accent)">${photo}</span> with Amazon Rekognition...
+        </div>
+      </div>`;
+
+    try {
+      const res = await fetch(`${API}/detect-labels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...c, photo })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Detection failed');
+      renderResults(data, c.bucket);
+      saveToHistory({ type: 'single', data: data, bucket: c.bucket });
+    } catch (e) {
+      main.innerHTML = `
+        <div style="padding:2rem 0">
+          <div class="alert error">⚠ ${e.message}</div>
+        </div>`;
+    }
+  }
+
+  function renderResults(data, bucket) {
+    window.currentLabelData = data;
+    const labels = data.labels;
+    const avg = (labels.reduce((s, l) => s + l.confidence, 0) / labels.length).toFixed(1);
+    const topCats = [...new Set(labels.flatMap(l => l.categories))].slice(0, 5);
+
+    const main = document.getElementById('main');
+    main.innerHTML = `
+      <div class="step-indicator">
+        <div class="step done"><div class="step-dot"></div>Credentials</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Bucket: ${bucket}</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Rekognition</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Labels returned</div>
+      </div>
+
+      <div class="results-header">
+        <div style="display:flex; gap: 16px; align-items: flex-start;">
+          ${data.url ? `<img src="${data.url}" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);" alt="Preview">` : ''}
+          <div>
+            <div class="results-title">${data.photo}</div>
+            <div class="results-meta">
+              ${topCats.map(c => `<span style="margin-right:8px"># ${c}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:flex-start;">
+          <button class="btn secondary" style="margin:0; padding:6px 12px; font-size:12px; width:auto;" onclick="downloadData('csv', '${data.photo}')">↓ CSV</button>
+          <button class="btn secondary" style="margin:0; padding:6px 12px; font-size:12px; width:auto;" onclick="downloadData('json', '${data.photo}')">↓ JSON</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-val">${labels.length}</div>
+          <div class="stat-lbl">Labels detected</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${avg}%</div>
+          <div class="stat-lbl">Avg confidence</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${Math.round(labels[0].confidence)}%</div>
+          <div class="stat-lbl">Top match</div>
+        </div>
+      </div>
+
+      <div class="labels-grid">
+        ${labels.map((l, i) => `
+          <div class="label-card" style="animation-delay:${i * 40}ms">
+            <div>
+              <div class="label-name">${l.name}</div>
+              <div class="label-tags" style="margin-top:5px">
+                ${[...l.categories, ...l.parents].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4)
+                  .map(t => `<span class="tag">${t}</span>`).join('')}
+              </div>
+            </div>
+            <div class="confidence-wrap">
+              <div class="bar-bg"><div class="bar-fill" style="width:${l.confidence}%"></div></div>
+              <span class="conf-pct">${l.confidence.toFixed(1)}%</span>
+            </div>
+            ${l.instances > 0
+              ? `<span class="instances-badge">${l.instances} instance${l.instances > 1 ? 's' : ''}</span>`
+              : `<span class="instances-badge" style="opacity:0.3">—</span>`}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function toggleBatch(e, key) {
+    if (e.target.checked) batchSelected.add(key);
+    else batchSelected.delete(key);
+    updateBatchBtn();
+  }
+
+  function selectAllBatch() {
+    const checkboxes = document.querySelectorAll('#image-list input[type="checkbox"]');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    checkboxes.forEach(cb => {
+      cb.checked = !allChecked;
+      if (cb.checked) batchSelected.add(cb.value);
+      else batchSelected.delete(cb.value);
+    });
+    updateBatchBtn();
+  }
+
+  function updateBatchBtn() {
+    const btn = document.getElementById('run-batch-btn');
+    if (btn) {
+      btn.disabled = batchSelected.size === 0;
+      btn.textContent = `Run Batch (${batchSelected.size})`;
+    }
+  }
+
+  async function runBatch() {
+    const c = creds();
+    const main = document.getElementById('main');
+    const photos = Array.from(batchSelected);
+    
+    if (photos.length === 0) return;
+
+    main.innerHTML = `
+      <div style="padding:1rem 0">
+        <div style="font-size:15px; font-weight:600; margin-bottom:10px;">Batch Processing</div>
+        <div style="font-size:13px; font-family:var(--mono); color:var(--muted); margin-bottom:2rem" id="batch-progress">
+          <span class="loading-spinner"></span> Analyzing 1 of ${photos.length} images...
+        </div>
+        <div class="bar-bg" style="height:8px;"><div class="bar-fill" id="batch-bar" style="width:0%"></div></div>
+      </div>`;
+
+    const aggregatedLabels = {};
+    let errors = [];
+
+    for (let i = 0; i < photos.length; i++) {
+      document.getElementById('batch-progress').innerHTML = `<span class="loading-spinner"></span> Analyzing ${i+1} of ${photos.length} (${photos[i]})...`;
+      document.getElementById('batch-bar').style.width = `${((i)/photos.length)*100}%`;
+      
+      try {
+        const res = await fetch(`${API}/detect-labels`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...c, photo: photos[i] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Detection failed');
+        
+        data.labels.forEach(l => {
+          if (!aggregatedLabels[l.name]) {
+            aggregatedLabels[l.name] = {
+              name: l.name,
+              confidences: [],
+              imagesFoundIn: [],
+              instances: 0,
+              categories: l.categories,
+              parents: l.parents
+            };
+          }
+          aggregatedLabels[l.name].confidences.push(l.confidence);
+          if (!aggregatedLabels[l.name].imagesFoundIn.includes(photos[i])) {
+            aggregatedLabels[l.name].imagesFoundIn.push(photos[i]);
+          }
+          aggregatedLabels[l.name].instances += l.instances;
+        });
+      } catch (e) {
+        errors.push(`${photos[i]}: ${e.message}`);
+      }
+    }
+    
+    document.getElementById('batch-bar').style.width = `100%`;
+
+    const labelsList = Object.values(aggregatedLabels).map(l => ({
+      name: l.name,
+      confidence: l.confidences.reduce((a, b) => a + b, 0) / l.confidences.length,
+      imagesFoundIn: l.imagesFoundIn,
+      instances: l.instances,
+      categories: l.categories,
+      parents: l.parents
+    })).sort((a, b) => b.confidence - a.confidence);
+
+    renderBatchResults(labelsList, photos.length, errors, c.bucket);
+    saveToHistory({ type: 'batch', labels: labelsList, photosCount: photos.length, errors: errors, bucket: c.bucket });
+  }
+
+  function renderBatchResults(labels, totalImages, errors, bucket) {
+    window.currentBatchData = labels;
+    window.currentLabelData = null; // Clear single image data
+    
+    const avg = labels.length > 0 ? (labels.reduce((s, l) => s + l.confidence, 0) / labels.length).toFixed(1) : 0;
+    const main = document.getElementById('main');
+    
+    main.innerHTML = `
+      <div class="step-indicator">
+        <div class="step done"><div class="step-dot"></div>Credentials</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Bucket: ${bucket}</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Batch Rekognition</div>
+        <div class="step-arrow">→</div>
+        <div class="step done"><div class="step-dot"></div>Aggregated</div>
+      </div>
+
+      <div class="results-header">
+        <div>
+          <div class="results-title">Batch Results (${totalImages} images)</div>
+          <div class="results-meta">
+            ${errors.length > 0 ? `<span style="color:var(--danger)">⚠ ${errors.length} errors</span>` : `<span style="color:var(--accent)">✓ All processed successfully</span>`}
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:flex-start;">
+          <button class="btn secondary" style="margin:0; padding:6px 12px; font-size:12px; width:auto;" onclick="downloadData('csv', 'batch_results')">↓ CSV</button>
+          <button class="btn secondary" style="margin:0; padding:6px 12px; font-size:12px; width:auto;" onclick="downloadData('json', 'batch_results')">↓ JSON</button>
+        </div>
+      </div>
+
+      ${errors.length > 0 ? `<div class="alert error" style="margin-bottom: 1.5rem;">${errors.join('<br>')}</div>` : ''}
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-val">${labels.length}</div>
+          <div class="stat-lbl">Unique labels</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${avg}%</div>
+          <div class="stat-lbl">Avg confidence</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${labels.length > 0 ? Math.round(labels[0].confidence) : 0}%</div>
+          <div class="stat-lbl">Top match</div>
+        </div>
+      </div>
+
+      <div class="labels-grid">
+        ${labels.map((l, i) => `
+          <div class="label-card" style="animation-delay:${i * 20}ms">
+            <div>
+              <div class="label-name">${l.name}</div>
+              <div class="label-tags" style="margin-top:5px; font-size: 11px;">
+                Found in: <span style="color:var(--accent)">${l.imagesFoundIn.length} image(s)</span>
+              </div>
+            </div>
+            <div class="confidence-wrap">
+              <div class="bar-bg"><div class="bar-fill" style="width:${l.confidence}%"></div></div>
+              <span class="conf-pct">${l.confidence.toFixed(1)}%</span>
+            </div>
+            ${l.instances > 0
+              ? `<span class="instances-badge">${l.instances} total instance${l.instances > 1 ? 's' : ''}</span>`
+              : `<span class="instances-badge" style="opacity:0.3">—</span>`}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function downloadData(type, photoName) {
+    let dataset = window.currentLabelData ? window.currentLabelData.labels : null;
+    const isBatch = !dataset && window.currentBatchData;
+    if (isBatch) dataset = window.currentBatchData;
+    
+    if (!dataset) return;
+
+    let content = '';
+    let mime = '';
+    let ext = '';
+    
+    if (type === 'json') {
+      content = JSON.stringify(dataset, null, 2);
+      mime = 'application/json';
+      ext = 'json';
+    } else if (type === 'csv') {
+      if (isBatch) {
+        const headers = ['Name', 'Average Confidence', 'Total Instances', 'Images Found In', 'Categories', 'Parents'];
+        const rows = dataset.map(l => [
+          `"${l.name}"`,
+          l.confidence.toFixed(2),
+          l.instances,
+          `"${l.imagesFoundIn.join(', ')}"`,
+          `"${l.categories.join(', ')}"`,
+          `"${l.parents.join(', ')}"`
+        ]);
+        content = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      } else {
+        const headers = ['Name', 'Confidence', 'Instances', 'Categories', 'Parents'];
+        const rows = dataset.map(l => [
+          `"${l.name}"`,
+          l.confidence,
+          l.instances,
+          `"${l.categories.join(', ')}"`,
+          `"${l.parents.join(', ')}"`
+        ]);
+        content = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      }
+      mime = 'text/csv';
+      ext = 'csv';
+    }
+    
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${photoName.split('/').pop()}_labels.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+</script>
+</body>
+</html>
